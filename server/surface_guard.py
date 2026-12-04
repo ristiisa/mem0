@@ -6,6 +6,11 @@ Outermost ASGI layer: only the platform-compat routes with a valid
 unknown paths, native routes, docs, wrong method or missing/bad credentials --
 gets the same response as a nonexistent path, so the service can't be mapped
 without a token.
+
+MEM0_PUBLIC_HOSTS (comma-separated) limits the guard to requests for those
+hostnames; anything else, e.g. the dashboard through an SSH tunnel, gets the full
+API. The reverse proxy only routes the public hostnames to the app, so outside
+requests always carry one of them. Unset, the guard covers every request.
 """
 
 import os
@@ -26,6 +31,15 @@ _RULES = [
 
 def enabled() -> bool:
     return os.environ.get("MEM0_PUBLIC_SURFACE", "").strip().lower() == "minimal"
+
+
+def _public_hosts() -> set:
+    return {h.strip().lower() for h in os.environ.get("MEM0_PUBLIC_HOSTS", "").split(",") if h.strip()}
+
+
+def _guarded_host(host: str) -> bool:
+    hosts = _public_hosts()
+    return not hosts or host.split(":")[0].strip().lower() in hosts
 
 
 def _authorized(path: str, authorization: str) -> bool:
@@ -49,7 +63,8 @@ class SurfaceGuard:
 
         headers = dict(scope.get("headers") or [])
         authorization = headers.get(b"authorization", b"").decode("latin-1")
-        if _authorized(scope.get("path", ""), authorization):
+        host = headers.get(b"host", b"").decode("latin-1")
+        if not _guarded_host(host) or _authorized(scope.get("path", ""), authorization):
             return await self.app(scope, receive, send)
 
         await send(

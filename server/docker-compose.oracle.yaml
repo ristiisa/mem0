@@ -45,6 +45,8 @@ services:
       - ANTHROPIC_BASE_URL=${ANTHROPIC_BASE_URL}
       - MEM0_LLM_TEMPERATURE=0.2
       - MEM0_LLM_MAX_TOKENS=8000
+      # Comma-separated public hostnames the minimal-surface guard applies to; other hosts (SSH tunnel) get the full API
+      - MEM0_PUBLIC_HOSTS=${MEM0_PUBLIC_HOSTS:-}
     volumes:
       - mem0_history:/app/history
       - llama_models:/models
